@@ -1,0 +1,84 @@
+name: CyberGuard Backend SecOps Gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      zap_target_url:
+        description: "Optional authorized staging URL for OWASP ZAP baseline scan"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  gitleaks:
+    name: Secret Scan (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+
+  semgrep:
+    name: SAST Scan (Semgrep)
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Semgrep Python & Security Audit
+        run: |
+          semgrep scan \
+            --config p/python \
+            --config p/security-audit \
+            --error
+
+  trivy:
+    name: Container & Filesystem Scan (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Trivy filesystem & Dockerfile scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: sarif
+          output: trivy-results.sarif
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+      - name: Generate SPDX SBOM
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: spdx-json
+          output: cyberguard-backend-sbom.spdx.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trivy-backend-artifacts
+          path: |
+            trivy-results.sarif
+            cyberguard-backend-sbom.spdx.json
+
+  owasp-zap:
+    name: Staging DAST Baseline (OWASP ZAP)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' && inputs.zap_target_url != ''
+    steps:
+      - uses: actions/checkout@v4
+      - name: ZAP Baseline Scan (Authorized Staging Target Only)
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: ${{ inputs.zap_target_url }}

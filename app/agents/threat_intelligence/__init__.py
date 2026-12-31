@@ -1,0 +1,71 @@
+"""Agent 7 (Historical Threat Intelligence / AG-11) — Phase 1 package."""
+
+from app.agents.threat_intelligence.agent import (
+    InMemoryThreatCacheRepository,
+    ThreatCacheRepositoryProtocol,
+    ThreatIntelligenceAgent,
+    as_langgraph_node,
+    resolve_multi_source_conflicts,
+    run_threat_intelligence_agent,
+)
+from app.agents.threat_intelligence.schemas import (
+    NO_MATCH_IS_NOT_SAFE_NOTE,
+    FreshnessMeta,
+    IndicatorKind,
+    IndicatorQuery,
+    ProviderError,
+    ReliabilityGrade,
+    SourceHit,
+    ThreatIntelOutput,
+)
+from app.agents.threat_intelligence.service import (
+    RELIABILITY_WEIGHTS,
+    ThreatIntelligenceService,
+    compute_freshness_decay,
+    deduplicate_hits,
+    default_threat_adapters,
+    weight_and_decay_hit,
+)
+from app.agents.threat_intelligence.tools import (
+    AdapterResult,
+    CertificateTransparencyAdapter,
+    GoogleWebRiskAdapter,
+    RdapDnsEnrichmentAdapter,
+    StixTaxiiAdapter,
+    ThreatProviderAdapter,
+    UrlhausAdapter,
+    VirusTotalAdapter,
+    indicator_sha256,
+)
+
+__all__ = [
+    "NO_MATCH_IS_NOT_SAFE_NOTE",
+    "RELIABILITY_WEIGHTS",
+    "AdapterResult",
+    "CertificateTransparencyAdapter",
+    "FreshnessMeta",
+    "GoogleWebRiskAdapter",
+    "IndicatorKind",
+    "IndicatorQuery",
+    "InMemoryThreatCacheRepository",
+    "ProviderError",
+    "RdapDnsEnrichmentAdapter",
+    "ReliabilityGrade",
+    "SourceHit",
+    "StixTaxiiAdapter",
+    "ThreatCacheRepositoryProtocol",
+    "ThreatIntelOutput",
+    "ThreatIntelligenceAgent",
+    "ThreatIntelligenceService",
+    "ThreatProviderAdapter",
+    "UrlhausAdapter",
+    "VirusTotalAdapter",
+    "as_langgraph_node",
+    "compute_freshness_decay",
+    "deduplicate_hits",
+    "default_threat_adapters",
+    "indicator_sha256",
+    "resolve_multi_source_conflicts",
+    "run_threat_intelligence_agent",
+    "weight_and_decay_hit",
+]

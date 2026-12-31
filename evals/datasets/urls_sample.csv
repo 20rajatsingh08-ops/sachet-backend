@@ -1,0 +1,7 @@
+sample_id,category,content,label,source_dataset,metadata
+url_001,url,https://login-paypa1-verify.example.test/auth,malicious,phishtank_sanitized,"{""feed"": ""phishtank"", ""note"": ""lookalike_brand""}"
+url_002,url,https://dl-invoice-882.example.test/payload.zip,malicious,urlhaus_sanitized,"{""feed"": ""urlhaus"", ""note"": ""malware_dropper_pattern""}"
+url_003,url,https://secure-wallet-airdrop.example.test/claim,malicious,openphish_sanitized,"{""feed"": ""openphish"", ""note"": ""crypto_lure""}"
+url_004,url,https://www.wikipedia.org,benign,tranco_top1m,"{""rank"": 7}"
+url_005,url,https://github.com/python/cpython,benign,tranco_top1m,"{""rank"": 19}"
+url_006,url,https://docs.python.org/3/,benign,tranco_top1m,"{""rank"": 142}"

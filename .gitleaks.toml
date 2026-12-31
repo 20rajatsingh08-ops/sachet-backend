@@ -1,0 +1,21 @@
+title = "CyberGuard AI Backend Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlist explicit synthetic/test fixtures and example env templates only."
+paths = [
+  '''^\.env\.example$''',
+  '''^tests/.*\.py$''',
+  '''^app/.*/tests/.*\.py$''',
+  '''^evals/datasets/.*$''',
+  '''^evals/reports/.*$''',
+  '''^rules/yara/starter_rules\.yar$''',
+]
+regexes = [
+  '''sk-live-example[0-9A-Za-z]+''',
+  '''sk-live-1234567890abcdef1234''',
+  '''ghp_1234567890abcdef123456''',
+  '''change_me_local''',
+]

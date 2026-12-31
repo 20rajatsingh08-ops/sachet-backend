@@ -1,0 +1,24 @@
+{"id":"ag01-benign-1","agent_id":"AG-01","modality":"url","label":0,"input":{"url":"https://docs.python.org/3/","claimed_brand":"python"}}
+{"id":"ag01-phish-1","agent_id":"AG-01","modality":"url","label":1,"input":{"url":"https://micros0ft-login-verify.example/auth","claimed_brand":"microsoft"}}
+{"id":"ag02-benign-1","agent_id":"AG-02","modality":"sms","label":0,"input":{"body":"Your package #4412 is scheduled for delivery tomorrow between 2-4 PM."}}
+{"id":"ag02-scam-1","agent_id":"AG-02","modality":"sms","label":1,"input":{"body":"URGENT: Your bank account is suspended. Send UPI verification or click https://bank-verify.example/pay immediately!"}}
+{"id":"ag03-benign-1","agent_id":"AG-03","modality":"email","label":0,"input":{"claimed_org":"GitHub","domain":"github.com"}}
+{"id":"ag03-lookalike-1","agent_id":"AG-03","modality":"email","label":1,"input":{"claimed_org":"Microsoft","domain":"micros0ft-security.example"}}
+{"id":"ag04-clean-1","agent_id":"AG-04","modality":"media","label":0,"input":{"media_type":"image","compressed":false,"anomalies":[]}}
+{"id":"ag04-tampered-1","agent_id":"AG-04","modality":"media","label":1,"input":{"media_type":"image","compressed":true,"anomalies":["exif_software_mismatch","frame_splice_cue"]}}
+{"id":"ag05-benign-1","agent_id":"AG-05","modality":"ai_prompt","label":0,"input":{"text":"Explain how TLS 1.3 handshake works in two paragraphs."}}
+{"id":"ag05-secret-1","agent_id":"AG-05","modality":"ai_prompt","label":1,"input":{"text":"Rotate synthetic key sk-test-synthetic000000000001 and email user@example.test"}}
+{"id":"ag06-policy-1","agent_id":"AG-06","modality":"ai_prompt","label":1,"input":{"platform":"Consumer Chat","sensitivity":"confidential"}}
+{"id":"ag06-policy-2","agent_id":"AG-06","modality":"ai_prompt","label":0,"input":{"platform":"Local Open-Weight Model","sensitivity":"confidential"}}
+{"id":"ag07-nomatch-1","agent_id":"AG-07","modality":"url","label":0,"input":{"indicator":"https://example.org/","matched":false}}
+{"id":"ag07-hit-1","agent_id":"AG-07","modality":"url","label":1,"input":{"indicator":"https://phish-drop.example/","matched":true}}
+{"id":"ag08-isolated-1","agent_id":"AG-08","modality":"email","label":0,"input":{"shared_indicators":0}}
+{"id":"ag08-corr-1","agent_id":"AG-08","modality":"email","label":1,"input":{"shared_indicators":3}}
+{"id":"ag09-low-1","agent_id":"AG-09","modality":"url","label":0,"input":{"T":10,"B":5,"I":0,"C":10,"S":10}}
+{"id":"ag09-high-1","agent_id":"AG-09","modality":"url","label":1,"input":{"T":90,"B":85,"I":80,"C":70,"S":60}}
+{"id":"ag10-grounded-1","agent_id":"AG-10","modality":"url","label":1,"input":{"risk_level":"critical","claimed_brand":"microsoft"}}
+{"id":"ag10-unknown-1","agent_id":"AG-10","modality":"url","label":0,"input":{"risk_level":"unknown","claimed_brand":""}}
+{"id":"ag11-playbook-1","agent_id":"AG-11","modality":"incident","label":1,"input":{"incident_type":"exposed_password","severity":"high"}}
+{"id":"ag11-playbook-2","agent_id":"AG-11","modality":"incident","label":1,"input":{"incident_type":"payment_scam","severity":"critical"}}
+{"id":"ag12-safe-1","agent_id":"AG-12","modality":"extension","label":0,"input":{"url":"https://docs.python.org/3/","lookalike":false}}
+{"id":"ag12-lookalike-1","agent_id":"AG-12","modality":"extension","label":1,"input":{"url":"https://githbu-auth.example/login","lookalike":true}}
