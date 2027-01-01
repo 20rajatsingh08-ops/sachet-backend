@@ -354,7 +354,30 @@ def test_api_v1_endpoints_auth_guards_and_scoping() -> None:
         assert client.get("/api/v1/reports/missing").status_code == 404
         assert client.delete("/api/v1/reports/missing").status_code == 404
         assert client.get("/api/v1/history").status_code == 200
+        assert client.get("/api/v1/history").json()["total"] == 0
+
+        # Switch back to user_a and verify completed scans appear in history and /reports/{id}.
+        current_user["user"] = user_a
+        history_res = client.get("/api/v1/history")
+        assert history_res.status_code == 200
+        history_json = history_res.json()
+        assert history_json["total"] >= 3
+        url_report_id = url_scan.json()["reportId"]
+        assert url_report_id
+        assert any(item["reportId"] == url_report_id for item in history_json["items"])
+        report_res = client.get(f"/api/v1/reports/{url_report_id}")
+        assert report_res.status_code == 200
+        assert report_res.json()["id"] == url_report_id
+        assert isinstance(report_res.json()["agentTrace"], list)
+
+        # Cross-user access to user_a's report must be denied.
+        current_user["user"] = user_b
+        assert client.get(f"/api/v1/reports/{url_report_id}").status_code == 403
+
+        # Purge user_a's history and confirm empty.
+        current_user["user"] = user_a
         assert client.delete("/api/v1/history").status_code == 200
+        assert client.get("/api/v1/history").json()["total"] == 0
 
         assert client.get("/api/v1/extension/settings").status_code == 200
         patched = client.patch("/api/v1/extension/settings", json={"blockLookalikes": False})

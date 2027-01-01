@@ -18,6 +18,11 @@ from app.schemas.incidents import (
     PlaybookStepSchema,
 )
 from app.schemas.privacy import PrivacyCheckRequest, PrivacyCheckResponse
+from app.schemas.reports import (
+    ReportAgentTraceSchema,
+    ReportDetailResponse,
+    ReportEvidenceSchema,
+)
 from app.schemas.scans import (
     EmailScanRequest,
     MessageScanRequest,
@@ -26,6 +31,7 @@ from app.schemas.scans import (
 )
 from app.services.idempotency import idempotency_store
 from app.services.redaction_guard import redaction_guard
+from app.services.workspace_service import workspace_service
 from app.workflows.contracts import deduplicate_evidence
 
 logger = get_logger("cyberguard.orchestrator.service")
@@ -198,6 +204,59 @@ def build_persistence_bundle(
     )
 
 
+def _to_report_detail(
+    report: FinalReportPayload,
+    bundle: PersistenceBundle,
+) -> ReportDetailResponse:
+    """Convert orchestrator report + persistence bundle into ReportDetailResponse."""
+    status_map = {
+        "complete": "complete",
+        "skipped": "skipped",
+        "unknown": "unknown",
+        "failed": "error",
+        "pending": "unknown",
+        "running": "unknown",
+    }
+    raw_scanner = str(bundle.security_report.get("scanner", "website"))
+    scanner = raw_scanner if raw_scanner in {"website", "message", "email", "media"} else "website"
+    evidence_items = [
+        ReportEvidenceSchema(
+            id=str(ev.get("id", f"ev-{idx}")),
+            label=str(ev.get("label", "Evidence")),
+            detail=str(ev.get("detail", "")),
+            severity=ev.get("severity", "unknown"),
+        )
+        for idx, ev in enumerate(bundle.security_report.get("evidence", []), start=1)
+    ]
+    agent_trace = [
+        ReportAgentTraceSchema(
+            id=make_idempotent_run_id(report.task_id, finding.agent_code),
+            agent=finding.agent_code,
+            status=status_map.get(finding.status, "unknown"),  # type: ignore[arg-type]
+            durationMs=finding.duration_ms,
+            finding=redaction_guard.redact(finding.summary).sanitized_text,
+        )
+        for finding in report.agent_trace
+    ]
+    return ReportDetailResponse(
+        id=report.id,
+        title=str(bundle.security_report["title"]),
+        scanner=scanner,  # type: ignore[arg-type]
+        targetPreview=str(bundle.security_report["target_preview"]),
+        riskLevel=report.risk_summary.risk_level,
+        confidencePercent=report.confidence_percent,
+        confidenceBand=report.risk_summary.confidence_band,
+        trustStatus=report.risk_summary.trust_status,
+        createdAt=str(bundle.scan["completed_at"]),
+        executiveSummary=str(bundle.security_report["executive_summary"]),
+        evidence=evidence_items,
+        unknowns=list(bundle.security_report.get("unknowns", [])),
+        limitations=list(bundle.security_report.get("limitations", [])),
+        recommendations=list(bundle.security_report.get("recommendations", [])),
+        agentTrace=agent_trace,
+    )
+
+
 class InMemoryOrchestratorStore:
     """User-scoped in-memory mirror enforcing tenant isolation (same semantics as RLS)."""
 
@@ -366,6 +425,12 @@ class OrchestratorService:
         )
         bundle = build_persistence_bundle(user_id=user_id, report=report, state=state)
         self.store.save(user_id, bundle)
+        workspace_service.record_report(
+            user_id,
+            _to_report_detail(report, bundle),
+            task_id=task_id,
+            masked_tokens=int(bundle.scan["masked_token_count"]),
+        )
         if self._pg is not None:
             await self._pg.save(user_id, bundle)
 
@@ -402,6 +467,7 @@ class OrchestratorService:
         )
         response = ScanResultResponse(
             taskId=task_id,
+            reportId=report.id,
             scanner="website",
             riskLevel=report.risk_summary.risk_level,
             confidencePercent=report.confidence_percent,
@@ -429,6 +495,7 @@ class OrchestratorService:
         )
         return ScanResultResponse(
             taskId=task_id,
+            reportId=report.id,
             scanner="message",
             riskLevel=report.risk_summary.risk_level,
             confidencePercent=report.confidence_percent,
@@ -455,6 +522,7 @@ class OrchestratorService:
         )
         return ScanResultResponse(
             taskId=task_id,
+            reportId=report.id,
             scanner="email",
             riskLevel=report.risk_summary.risk_level,
             confidencePercent=report.confidence_percent,

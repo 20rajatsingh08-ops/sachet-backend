@@ -30,6 +30,7 @@ class EmailScanRequest(BaseModel):
 
 class ScanResultResponse(BaseModel):
     taskId: str
+    reportId: str | None = None
     scanner: Literal["website", "message", "email", "media"]
     transport: Literal["polling", "sse", "websocket"] = "polling"
     jobState: Literal["idle", "queued", "running", "complete", "failed", "canceled", "unknown"] = "complete"

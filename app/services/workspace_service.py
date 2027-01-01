@@ -17,7 +17,7 @@ from app.schemas.extension import (
     ExtensionSettingsFlags,
     ExtensionSettingsPatchRequest,
 )
-from app.schemas.history import HistoryListResponse
+from app.schemas.history import HistoryItemSchema, HistoryListResponse
 from app.schemas.incidents import (
     CreateIncidentRequest,
     IncidentRecordSchema,
@@ -33,6 +33,7 @@ class WorkspaceService:
     def __init__(self) -> None:
         self._incidents: dict[str, tuple[str, IncidentRecordSchema]] = {}
         self._reports: dict[str, tuple[str, ReportDetailResponse]] = {}
+        self._report_meta: dict[str, dict[str, object]] = {}
         self._extension_settings: dict[str, ExtensionConfigResponse] = {}
         self._audit_events: list[dict[str, str]] = []
 
@@ -68,7 +69,7 @@ class WorkspaceService:
             detectedAt="Just now",
             confidencePercent=80,
             affectedAsset=scrub_text(body.affectedAsset.strip() or "unspecified"),
-            reportId="rpt-phish-001",
+            reportId="",
             playbook=[
                 PlaybookStepSchema(
                     id=f"{inc_id}-1",
@@ -95,8 +96,32 @@ class WorkspaceService:
         items = [rec for owner, rec in self._incidents.values() if owner == user_id]
         return IncidentsListResponse(items=items, total=len(items))
 
+    def record_report(
+        self,
+        user_id: str,
+        report: ReportDetailResponse,
+        *,
+        task_id: str | None = None,
+        masked_tokens: int = 0,
+    ) -> None:
+        self._reports[report.id] = (user_id, report)
+        self._report_meta[report.id] = {
+            "taskId": task_id or report.id,
+            "maskedTokens": max(0, int(masked_tokens)),
+        }
+        self._audit(user_id, "report.create", report.id)
+
+    def _resolve_report_key(self, report_or_task_id: str) -> str | None:
+        if report_or_task_id in self._reports:
+            return report_or_task_id
+        for rid, meta in self._report_meta.items():
+            if meta.get("taskId") == report_or_task_id and rid in self._reports:
+                return rid
+        return None
+
     def get_report(self, user_id: str, report_id: str) -> ReportDetailResponse:
-        entry = self._reports.get(report_id)
+        key = self._resolve_report_key(report_id)
+        entry = self._reports.get(key) if key is not None else None
         if not entry:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found.")
         owner_id, report = entry
@@ -105,26 +130,49 @@ class WorkspaceService:
         return report
 
     def delete_report(self, user_id: str, report_id: str) -> dict[str, object]:
-        entry = self._reports.get(report_id)
-        if not entry:
+        key = self._resolve_report_key(report_id)
+        entry = self._reports.get(key) if key is not None else None
+        if not entry or key is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found.")
         owner_id, _ = entry
         if owner_id != user_id:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied.")
-        self._reports.pop(report_id, None)
-        self._audit(user_id, "report.delete", report_id)
-        return {"deleted": True, "id": report_id}
+        self._reports.pop(key, None)
+        self._report_meta.pop(key, None)
+        self._audit(user_id, "report.delete", key)
+        return {"deleted": True, "id": key}
 
-    def list_history(self, _user_id: str) -> HistoryListResponse:
+    def list_history(self, user_id: str) -> HistoryListResponse:
+        user_reports = [
+            report
+            for owner, report in self._reports.values()
+            if owner == user_id
+        ]
+        user_reports.sort(key=lambda r: r.createdAt, reverse=True)
+        items = [
+            HistoryItemSchema(
+                id=report.id,
+                reportId=report.id,
+                scanner=report.scanner,
+                targetPreview=report.targetPreview,
+                riskLevel=report.riskLevel,
+                confidencePercent=report.confidencePercent,
+                trustStatus=report.trustStatus,
+                createdAt=report.createdAt,
+                maskedTokens=int(self._report_meta.get(report.id, {}).get("maskedTokens", 0)),  # type: ignore[arg-type]
+            )
+            for report in user_reports
+        ]
         return HistoryListResponse(
-            items=[],
-            total=0,
+            items=items,
+            total=len(items),
             retentionPolicy="Zero raw secrets stored; masked previews retained per user setting.",
         )
 
     def purge_history(self, user_id: str) -> dict[str, bool]:
         for rid in [k for k, (owner, _) in self._reports.items() if owner == user_id]:
             self._reports.pop(rid, None)
+            self._report_meta.pop(rid, None)
         self._audit(user_id, "history.purge", user_id)
         return {"purged": True}
 
