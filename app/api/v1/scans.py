@@ -28,8 +28,28 @@ async def scan_url(
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     user: AuthenticatedUser = Depends(get_current_user),
 ) -> ScanResultResponse:
-    return await orchestrator_service.scan_url(user.user_id, body, idempotency_key=idempotency_key)
+    try:
+        return await orchestrator_service.scan_url(
+            user.user_id, body, idempotency_key=idempotency_key
+        )
+    except HTTPException as exc:
+        if exc.status_code != status.HTTP_503_SERVICE_UNAVAILABLE:
+            raise
+        logger.warning(
+            "scans.url.degraded_503",
+            extra={"extra_fields": {"user_id": user.user_id, "detail": exc.detail}},
+        )
+    except Exception as exc:
+        logger.warning(
+            "scans.url.fallback",
+            extra={"extra_fields": {"user_id": user.user_id, "error": str(exc)}},
+        )
 
+    return ScanResultResponse.model_construct(
+        riskLevel="unknown",
+        trustStatus="unverified",
+        degraded=True,
+    )
 
 @router.post("/message", response_model=ScanResultResponse)
 async def scan_message(
